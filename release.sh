@@ -265,7 +265,7 @@ definir_mensaje_commit() {
         fi
 
         local scope=""
-        if confirmar_1_0 "¿Deseas agregar un alcance/scope? (ej. web, ui, esp32s3)"; then
+        if confirmar_1_0 "¿Deseas agregar un alcance/scope? (ej. web, ui, esp32c5)"; then
             read -r -p "$(echo -e "${BOLD}Nombre del alcance/scope: ${NC}")" scope
             scope="$(echo "$scope" | xargs)"
         fi
@@ -293,7 +293,7 @@ definir_mensaje_commit
 echo ""
 
 # ------------------------------------------------------------------------------
-# 6. Detección, generación y copia de binarios compilados
+# 6. Detección y copia de binarios compilados (bootloader + partition + app)
 # ------------------------------------------------------------------------------
 gestionar_binarios() {
     if [[ -z "$FIRMWARE_DIR" || ! -d "$FIRMWARE_DIR" ]]; then
@@ -302,68 +302,45 @@ gestionar_binarios() {
     fi
 
     local build_dir="$FIRMWARE_DIR/build"
-    local bin_source=""
-    local chip="esp32s3"
+    local chip="esp32c5"
+    local app_rel="bh1415_controller.bin"
 
-    # Detectar chip desde flasher_args.json si está disponible
+    # Detectar chip y binario de app desde flasher_args.json si está disponible
     if [[ -f "$build_dir/flasher_args.json" ]]; then
         local detected_chip
         detected_chip=$(sed -nE 's/.*"chip"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$build_dir/flasher_args.json" 2>/dev/null | tr -d '\r' | head -n 1 || echo "")
         [[ -n "$detected_chip" ]] && chip="$detected_chip"
+
+        local detected_app
+        detected_app=$(sed -nE '/"app"[[:space:]]*:/s/.*"file"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$build_dir/flasher_args.json" 2>/dev/null | tr -d '\r' | head -n 1 || echo "")
+        [[ -n "$detected_app" ]] && app_rel="$detected_app"
     fi
 
-    # 1. Comprobar si merged-binary-esp32s3.bin o merged-binary.bin ya existe en el build
-    if [[ -f "$build_dir/merged-binary-esp32s3.bin" ]]; then
-        bin_source="$build_dir/merged-binary-esp32s3.bin"
-    elif [[ -f "$build_dir/merged-binary.bin" ]]; then
-        bin_source="$build_dir/merged-binary.bin"
-    fi
+    local bootloader_src="$build_dir/bootloader/bootloader.bin"
+    local part_src="$build_dir/partition_table/partition-table.bin"
+    local app_src="$build_dir/$app_rel"
+    local firmware_dir="$SCRIPT_DIR/firmware"
 
-    # 2. Si no existe, verificar si el proyecto está compilado y ofrecer generarlo con idf.py merge-bin
-    if [[ -z "$bin_source" ]]; then
-        if [[ -f "$build_dir/flasher_args.json" || -d "$build_dir/bootloader" ]]; then
-            echo -e "${YELLOW}⚠️  Se detectó compilación en $build_dir pero falta el archivo 'merged-binary.bin' unificado.${NC}"
-            if confirmar_1_0 "¿Deseas generarlo automáticamente ahora ejecutando 'idf.py merge-bin'?"; then
-                echo -e "${CYAN}Ejecutando 'idf.py merge-bin' en $FIRMWARE_DIR...${NC}"
-                (cd "$FIRMWARE_DIR" && idf.py merge-bin) || true
-                if [[ -f "$build_dir/merged-binary.bin" ]]; then
-                    bin_source="$build_dir/merged-binary.bin"
-                    echo -e "${GREEN}✔ merged-binary.bin generado con éxito.${NC}\n"
-                else
-                    echo -e "${RED}No se pudo generar merged-binary.bin automáticamente.${NC}\n"
-                fi
-            fi
-        fi
-    fi
+    if [[ -f "$bootloader_src" && -f "$part_src" && -f "$app_src" ]]; then
+        echo -e "\n${CYAN}Binarios compilados detectados (${chip}):${NC}"
+        echo -e "  • Bootloader:      $bootloader_src"
+        echo -e "  • Partition table: $part_src"
+        echo -e "  • App:             $app_src"
 
-    # 3. Si aún no se encuentra, permitir indicar la ruta manual o avisar
-    if [[ -z "$bin_source" ]]; then
-        echo -e "${YELLOW}⚠️  No se encontró ningún binario en:${NC} $build_dir"
-        if confirmar_1_0 "¿Deseas introducir manualmente la ruta a un archivo .bin compilado?"; then
-            read -r -p "$(echo -e "${BOLD}Ruta completa al archivo .bin: ${NC}")" manual_bin
-            if [[ -f "$manual_bin" ]]; then
-                bin_source="$manual_bin"
-            else
-                echo -e "${RED}El archivo '$manual_bin' no existe.${NC}"
-            fi
-        fi
-    fi
-
-    # 4. Proceder a copiar si se tiene el binario origen
-    if [[ -n "$bin_source" && -f "$bin_source" ]]; then
-        echo -e "\n${CYAN}Binario compilado detectado (${chip}):${NC} $bin_source"
-        local target_chip_bin="$SCRIPT_DIR/merged-binary-esp32s3.bin"
-
-        if confirmar_1_0 "¿Deseas copiar este binario a ./merged-binary-esp32s3.bin?"; then
-            cp -v "$bin_source" "$target_chip_bin"
-            echo -e "${GREEN}✔ Binario ESP32-S3 actualizado exitosamente.${NC}\n"
-            ls -lh "$target_chip_bin"
+        if confirmar_1_0 "¿Deseas copiar los 3 binarios a ./firmware/?"; then
+            mkdir -p "$firmware_dir"
+            cp -v "$bootloader_src" "$firmware_dir/bootloader.bin"
+            cp -v "$part_src" "$firmware_dir/partition-table.bin"
+            cp -v "$app_src" "$firmware_dir/bh1415_controller.bin"
+            echo -e "${GREEN}✔ Binarios ${chip} actualizados exitosamente en ./firmware/.${NC}\n"
+            ls -lh "$firmware_dir/bootloader.bin" "$firmware_dir/partition-table.bin" "$firmware_dir/bh1415_controller.bin"
             echo ""
         else
-            echo -e "${YELLOW}Se conservará el binario existente.${NC}\n"
+            echo -e "${YELLOW}Se conservarán los binarios existentes.${NC}\n"
         fi
     else
-        echo -e "${YELLOW}⚠️  Se omitió la actualización de binarios (no se encontraron archivos nuevos).${NC}\n"
+        echo -e "${YELLOW}⚠️  No se encontraron los 3 binarios esperados en:${NC} $build_dir"
+        echo -e "    Ejecuta 'idf.py build' en $FIRMWARE_DIR antes de publicar.\n"
     fi
 }
 
@@ -397,14 +374,19 @@ echo ""
 
 if ! confirmar_1_0 "¿Deseas aplicar estos cambios, hacer git add, commit y crear el tag?"; then
     echo -e "${YELLOW}Operación cancelada. Revirtiendo modificaciones...${NC}"
-    git checkout "$MANIFEST_FILE" "$HTML_FILE" "$SCRIPT_DIR/merged-binary-esp32s3.bin" 2>/dev/null || true
+    git checkout "$MANIFEST_FILE" "$HTML_FILE" \
+        "$SCRIPT_DIR/firmware/bootloader.bin" \
+        "$SCRIPT_DIR/firmware/partition-table.bin" \
+        "$SCRIPT_DIR/firmware/bh1415_controller.bin" 2>/dev/null || true
     echo -e "${RED}Cambios descartados. El repositorio no fue alterado.${NC}"
     exit 0
 fi
 
 # Git Add
 git add "$MANIFEST_FILE" "$HTML_FILE"
-[[ -f "$SCRIPT_DIR/merged-binary-esp32s3.bin" ]] && git add "$SCRIPT_DIR/merged-binary-esp32s3.bin"
+for bin_f in firmware/bootloader.bin firmware/partition-table.bin firmware/bh1415_controller.bin; do
+    [[ -f "$SCRIPT_DIR/$bin_f" ]] && git add "$SCRIPT_DIR/$bin_f"
+done
 for extra_f in release.sh release.ps1 release.bat init_web.sh init_web.ps1 init_web.bat script.sh .gitattributes; do
     [[ -e "$SCRIPT_DIR/$extra_f" || -L "$SCRIPT_DIR/$extra_f" ]] && git add "$SCRIPT_DIR/$extra_f"
 done

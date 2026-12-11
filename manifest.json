@@ -1,11 +1,13 @@
 {
-  "name": "Firmware ESP32-S3",
+  "name": "bh1415_controller_c5 (ESP32-C5)",
   "version": "0.1",
   "builds": [
     {
-      "chipFamily": "ESP32-S3",
+      "chipFamily": "ESP32-C5",
       "parts": [
-        { "path": "merged-binary-esp32s3.bin", "offset": 0 }
+        { "path": "firmware/bootloader.bin", "offset": 8192 },
+        { "path": "firmware/partition-table.bin", "offset": 32768 },
+        { "path": "firmware/bh1415_controller.bin", "offset": 131072 }
       ]
     }
   ]

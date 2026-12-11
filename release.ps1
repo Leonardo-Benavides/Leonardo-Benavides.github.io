@@ -284,7 +284,7 @@ while ($true) {
     }
 
     $scope = ""
-    if (Confirmar-1-0 "Deseas agregar un alcance/scope? (ej. web, ui, esp32s3)") {
+    if (Confirmar-1-0 "Deseas agregar un alcance/scope? (ej. web, ui, esp32c5)") {
         $scope = (Read-Host "Nombre del alcance/scope").Trim()
     }
 
@@ -309,15 +309,15 @@ while ($true) {
 Write-Host ""
 
 # ------------------------------------------------------------------------------
-# 6. Deteccion, generacion y copia de binarios compilados
+# 6. Deteccion y copia de binarios compilados (bootloader + partition + app)
 # ------------------------------------------------------------------------------
 if ([string]::IsNullOrWhiteSpace($FirmwareDir) -or -not (Test-Path $FirmwareDir -PathType Container)) {
     Write-Host "[!] No se ha especificado un directorio de firmware valido. Se omite la copia de binarios." -ForegroundColor Yellow
     Write-Host ""
 } else {
     $BuildDir = Join-Path $FirmwareDir "build"
-    $BinSource = ""
-    $Chip = "esp32s3"
+    $Chip = "esp32c5"
+    $AppRel = "bh1415_controller.bin"
 
     $flasherArgsFile = Join-Path $BuildDir "flasher_args.json"
     if (Test-Path $flasherArgsFile -PathType Leaf) {
@@ -325,76 +325,39 @@ if ([string]::IsNullOrWhiteSpace($FirmwareDir) -or -not (Test-Path $FirmwareDir 
         if ($faText -match '"chip"\s*:\s*"([^"]+)"') {
             $Chip = $Matches[1].Trim()
         }
-    }
-
-    $candS3 = Join-Path $BuildDir "merged-binary-esp32s3.bin"
-    $candGen = Join-Path $BuildDir "merged-binary.bin"
-    if (Test-Path $candS3 -PathType Leaf) {
-        $BinSource = $candS3
-    } elseif (Test-Path $candGen -PathType Leaf) {
-        $BinSource = $candGen
-    }
-
-    # Si no existe, verificar si hay compilacion y ofrecer generarlo con idf.py merge-bin
-    if (-not $BinSource) {
-        $bootloaderDir = Join-Path $BuildDir "bootloader"
-        if ((Test-Path $flasherArgsFile -PathType Leaf) -or (Test-Path $bootloaderDir -PathType Container)) {
-            Write-Host "[!] Se detecto compilacion en $BuildDir pero falta el archivo 'merged-binary.bin' unificado." -ForegroundColor Yellow
-            if (Confirmar-1-0 "Deseas generarlo automaticamente ahora ejecutando 'idf.py merge-bin'?") {
-                Write-Host "Ejecutando 'idf.py merge-bin' en $FirmwareDir..." -ForegroundColor Cyan
-                Push-Location $FirmwareDir
-                $ErrorActionPreference = "Continue"
-                try {
-                    idf.py merge-bin
-                } catch {
-                    Write-Host "No se pudo invocar 'idf.py' directamente desde esta terminal." -ForegroundColor Yellow
-                }
-                $ErrorActionPreference = "Stop"
-                Pop-Location
-
-                if (Test-Path $candGen -PathType Leaf) {
-                    $BinSource = $candGen
-                    Write-Host "[OK] merged-binary.bin generado con exito." -ForegroundColor Green
-                    Write-Host ""
-                } else {
-                    Write-Host "No se pudo generar merged-binary.bin automaticamente." -ForegroundColor Red
-                    Write-Host ""
-                }
-            }
+        if ($faText -match '"app"\s*:\s*\{[^}]*"file"\s*:\s*"([^"]+)"') {
+            $AppRel = $Matches[1].Trim()
         }
     }
 
-    # Si aun no se encuentra, permitir indicar la ruta manual
-    if (-not $BinSource) {
-        Write-Host "[!] No se encontro ningun binario en: $BuildDir" -ForegroundColor Yellow
-        if (Confirmar-1-0 "Deseas introducir manualmente la ruta a un archivo .bin compilado?") {
-            $manualBin = (Read-Host "Ruta completa al archivo .bin").Trim().Trim('"').Trim("'")
-            if ($manualBin -and (Test-Path $manualBin -PathType Leaf)) {
-                $BinSource = (Resolve-Path $manualBin).Path
-            } else {
-                Write-Host "El archivo '$manualBin' no existe." -ForegroundColor Red
-            }
-        }
-    }
+    $BootloaderSrc = Join-Path $BuildDir "bootloader\bootloader.bin"
+    $PartSrc = Join-Path $BuildDir "partition_table\partition-table.bin"
+    $AppSrc = Join-Path $BuildDir $AppRel
+    $TargetFirmwareDir = Join-Path $ScriptDir "firmware"
 
-    # Proceder a copiar si se tiene el binario origen
-    if ($BinSource -and (Test-Path $BinSource -PathType Leaf)) {
+    if ((Test-Path $BootloaderSrc -PathType Leaf) -and (Test-Path $PartSrc -PathType Leaf) -and (Test-Path $AppSrc -PathType Leaf)) {
         Write-Host ""
-        Write-Host "Binario compilado detectado ($Chip): $BinSource" -ForegroundColor Cyan
-        $TargetChipBin = Join-Path $ScriptDir "merged-binary-esp32s3.bin"
+        Write-Host "Binarios compilados detectados ($Chip):" -ForegroundColor Cyan
+        Write-Host "  * Bootloader:      $BootloaderSrc"
+        Write-Host "  * Partition table: $PartSrc"
+        Write-Host "  * App:             $AppSrc"
 
-        if (Confirmar-1-0 "Deseas copiar este binario a ./merged-binary-esp32s3.bin?") {
-            Copy-Item -Path $BinSource -Destination $TargetChipBin -Force
-            $fileInfo = Get-Item $TargetChipBin
-            $sizeKB = [math]::Round($fileInfo.Length / 1KB, 2)
-            Write-Host "[OK] Binario ESP32-S3 actualizado exitosamente ($sizeKB KB)." -ForegroundColor Green
+        if (Confirmar-1-0 "Deseas copiar los 3 binarios a ./firmware/?") {
+            if (-not (Test-Path $TargetFirmwareDir -PathType Container)) {
+                New-Item -ItemType Directory -Path $TargetFirmwareDir -Force | Out-Null
+            }
+            Copy-Item -Path $BootloaderSrc -Destination (Join-Path $TargetFirmwareDir "bootloader.bin") -Force
+            Copy-Item -Path $PartSrc -Destination (Join-Path $TargetFirmwareDir "partition-table.bin") -Force
+            Copy-Item -Path $AppSrc -Destination (Join-Path $TargetFirmwareDir "bh1415_controller.bin") -Force
+            Write-Host "[OK] Binarios $Chip actualizados exitosamente en ./firmware/." -ForegroundColor Green
             Write-Host ""
         } else {
-            Write-Host "Se conservara el binario existente." -ForegroundColor Yellow
+            Write-Host "Se conservaran los binarios existentes." -ForegroundColor Yellow
             Write-Host ""
         }
     } else {
-        Write-Host "[!] Se omitio la actualizacion de binarios (no se encontraron archivos nuevos)." -ForegroundColor Yellow
+        Write-Host "[!] No se encontraron los 3 binarios esperados en: $BuildDir" -ForegroundColor Yellow
+        Write-Host "    Ejecuta 'idf.py build' en $FirmwareDir antes de publicar." -ForegroundColor Yellow
         Write-Host ""
     }
 }
@@ -432,7 +395,7 @@ Write-Host ""
 if (-not (Confirmar-1-0 "Deseas aplicar estos cambios, hacer git add, commit y crear el tag?")) {
     Write-Host "Operacion cancelada. Revirtiendo modificaciones..." -ForegroundColor Yellow
     $ErrorActionPreference = "Continue"
-    git checkout -- "$ManifestFile" "$HtmlFile" "merged-binary-esp32s3.bin" 2>$null
+    git checkout -- "$ManifestFile" "$HtmlFile" "firmware/bootloader.bin" "firmware/partition-table.bin" "firmware/bh1415_controller.bin" 2>$null
     $ErrorActionPreference = "Stop"
     Write-Host "Cambios descartados. El repositorio no fue alterado." -ForegroundColor Red
     exit 0
@@ -440,8 +403,10 @@ if (-not (Confirmar-1-0 "Deseas aplicar estos cambios, hacer git add, commit y c
 
 $ErrorActionPreference = "Continue"
 git add "$ManifestFile" "$HtmlFile"
-if (Test-Path (Join-Path $ScriptDir "merged-binary-esp32s3.bin")) {
-    git add "merged-binary-esp32s3.bin"
+foreach ($binFile in @("firmware/bootloader.bin", "firmware/partition-table.bin", "firmware/bh1415_controller.bin")) {
+    if (Test-Path (Join-Path $ScriptDir $binFile)) {
+        git add $binFile
+    }
 }
 foreach ($extraFile in @("release.sh", "release.ps1", "release.bat", "init_web.sh", "init_web.ps1", "init_web.bat", "script.sh", ".gitattributes")) {
     if (Test-Path (Join-Path $ScriptDir $extraFile)) {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title id="page-title">Instalador Web - Firmware ESP32-S3</title>
+  <title id="page-title">Instalador Web - bh1415_controller_c5</title>
   <script 
     type="module" 
     src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module">
@@ -70,15 +70,39 @@
       font-size: 0.92rem;
       color: #94a3b8;
       line-height: 1.6;
-      margin: 0 auto 1.6rem auto;
-      max-width: 600px;
-      padding: 0.85rem 1.1rem;
+      margin: 0 auto 1.2rem auto;
+      max-width: 660px;
+      padding: 0.9rem 1.1rem;
       background: #0f172a;
       border: 1px solid #334155;
       border-radius: 10px;
+      text-align: left;
     }
     .description-box strong {
       color: #38bdf8;
+    }
+    .description-box code {
+      color: #e2e8f0;
+      background: #1e293b;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.85em;
+    }
+    .pinout-note {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+      margin: 0 auto 1.5rem auto;
+      max-width: 660px;
+      padding: 0.75rem 1.05rem;
+      background: rgba(2, 132, 199, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 10px;
+      text-align: left;
+    }
+    .pinout-note .warn-text {
+      color: #fbbf24;
+      font-weight: 600;
     }
     esp-web-install-button {
       display: inline-block;
@@ -147,20 +171,12 @@
       border-radius: 50%;
       background: #64748b;
     }
-    .status-pill.flashing {
-      color: #fbbf24;
-      border-color: rgba(251, 191, 36, 0.4);
-      background: rgba(251, 191, 36, 0.08);
-    }
-    .status-pill.flashing .status-dot {
-      background: #fbbf24;
-    }
-    .status-pill.target {
+    .status-pill.connected {
       color: #34d399;
       border-color: rgba(52, 211, 153, 0.45);
       background: rgba(52, 211, 153, 0.1);
     }
-    .status-pill.target .status-dot {
+    .status-pill.connected .status-dot {
       background: #34d399;
     }
 
@@ -233,11 +249,6 @@
       background: rgba(127, 29, 29, 0.25);
     }
 
-    .pane-wrapper {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
     .pane-box {
       border: 1px solid #334155;
       border-radius: 10px;
@@ -267,14 +278,11 @@
       font-size: 0.8rem;
       line-height: 1.45;
       padding: 0.75rem 0.9rem;
-      height: 220px;
+      height: 320px;
       overflow-y: auto;
       white-space: pre-wrap;
       word-break: break-word;
       color: #cbd5e1;
-    }
-    .terminal-output.target-output {
-      height: 260px;
     }
     .log-line {
       min-height: 1.2em;
@@ -292,37 +300,12 @@
       color: #cbd5e1;
     }
 
-    .phase-divider {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      padding: 0.55rem 0.9rem;
-      border-radius: 8px;
-      font-size: 0.84rem;
-      font-weight: 700;
-      letter-spacing: 0.3px;
-      border: 1px dashed #475569;
-      background: #0f172a;
-      color: #94a3b8;
-      transition: all 0.2s ease;
-    }
-    .phase-divider.active {
-      border-style: solid;
-      border-color: #10b981;
-      background: rgba(16, 185, 129, 0.14);
-      color: #34d399;
-    }
-
     @media (max-width: 600px) {
       .card {
         padding: 1.35rem 1rem;
       }
       .terminal-output {
-        height: 190px;
-      }
-      .terminal-output.target-output {
-        height: 220px;
+        height: 240px;
       }
     }
   </style>
@@ -330,17 +313,23 @@
 <body>
   <div class="container">
     <div class="card installer-card">
-      <span class="badge" id="version-badge">ESP32-S3 • v0.1</span>
-      <h2 id="project-heading">Flasheo Web: Firmware ESP32-S3</h2>
-      <p class="subtitle" id="project-subtitle">Instalación oficial vía Web Serial para ESP32-S3</p>
+      <span class="badge" id="version-badge">ESP32-C5 • v0.1</span>
+      <h2 id="project-heading">Flasheo Web: bh1415_controller_c5</h2>
+      <p class="subtitle" id="project-subtitle">Instalación directa vía USB nativo (GPIO13/14) para ESP32-C5</p>
 
       <div class="description-box" id="desc-box">
-        Conecta tu placa <strong>ESP32-S3</strong> por puerto USB en Chrome o Edge y presiona el botón para flashear el firmware oficial.
+        Conecta tu <strong>ESP32-C5</strong> directamente al puerto USB de la PC en Chrome o Edge.
+        El flasheo entra automáticamente en modo descarga por <strong>USB Serial/JTAG</strong> sin necesidad de botones físicos <code>BOOT</code>/<code>RST</code>, y conserva tus datos guardados en <strong>NVS</strong> (frecuencia, potencia y Wi-Fi) salvo que marques <em>Erase device</em>.
       </div>
-      
+
+      <div class="pinout-note">
+        <strong>Conexión USB directa:</strong> Blanco (<code>D-</code>) → <code>GPIO13</code> · Verde (<code>D+</code>) → <code>GPIO14</code> · Negro (<code>GND</code>) → <code>GND</code>.<br>
+        <span class="warn-text">⚠️ Rojo (+5V): nunca conectar directo a 3V3</span> (solo a entrada de regulador 3.3V o dejar sin conectar si ya tiene fuente propia).
+      </div>
+
       <!-- Botón de ESP Web Tools -->
       <esp-web-install-button id="installer-btn" manifest="manifest.json">
-        <button slot="activate" class="install-action-btn">Conectar y Flashear ESP32-S3</button>
+        <button slot="activate" class="install-action-btn">Conectar y Flashear ESP32-C5</button>
         <span slot="unsupported" class="unsupported-msg">⚠️ Navegador no compatible. Abre esta página en Google Chrome o Microsoft Edge.</span>
       </esp-web-install-button>
 
@@ -351,7 +340,7 @@
 
     <div class="card">
       <div class="monitor-header">
-        <h3 class="monitor-title">Monitor Serial — Flasheo y ESP32 Destino</h3>
+        <h3 class="monitor-title">Monitor Serial — Consola ESP32-C5 (USB Nativo)</h3>
         <span class="status-pill" id="serial-status">
           <span class="status-dot"></span>
           <span id="serial-status-text">Desconectado</span>
@@ -360,34 +349,20 @@
 
       <div class="monitor-controls">
         <button type="button" class="btn btn-primary" id="btn-connect">Conectar Terminal</button>
-        <button type="button" class="btn btn-warn" id="btn-reset" disabled>Reiniciar Flasher</button>
+        <button type="button" class="btn btn-warn" id="btn-reset" disabled>Reiniciar ESP32-C5</button>
         <button type="button" class="btn" id="btn-clear">Limpiar</button>
       </div>
 
       <div class="port-note" id="port-note">
-        El navegador solo permite abrir el puerto USB en una herramienta a la vez: primero flashea con el botón azul de arriba, cierra su ventana emergente y luego haz clic en <strong>Conectar Terminal</strong> (o usa <strong>Reiniciar Flasher</strong> para ver todo el flasheo UART y el arranque del ESP32 destino desde cero).
+        El navegador solo permite abrir el puerto USB en una herramienta a la vez: primero flashea y cierra la ventana de instalación para usar <strong>Conectar Terminal</strong>; antes de volver a flashear, haz clic en <strong>Desconectar</strong>.
       </div>
 
-      <div class="pane-wrapper">
-        <div class="pane-box">
-          <div class="pane-label">
-            <span>Panel 1 — Flasheo UART (Host Flasher)</span>
-            <small>115200 baud</small>
-          </div>
-          <div class="terminal-output" id="panel-flash"></div>
+      <div class="pane-box">
+        <div class="pane-label">
+          <span>Consola ESP32-C5 (USB Serial/JTAG)</span>
+          <small>115200 baud</small>
         </div>
-
-        <div class="phase-divider" id="phase-divider">
-          Esperando fin de flasheo...
-        </div>
-
-        <div class="pane-box">
-          <div class="pane-label">
-            <span>Panel 2 — Consola del ESP32 Flasheado (Destino)</span>
-            <small>115200 baud</small>
-          </div>
-          <div class="terminal-output target-output" id="panel-target"></div>
-        </div>
+        <div class="terminal-output" id="panel-console"></div>
       </div>
     </div>
   </div>
@@ -395,7 +370,6 @@
   <script>
     (function () {
       const MAX_LINES = 1500;
-      const TARGET_MARKER = '>>> INICIO DEL ESP32 FLASHEADO';
       const ANSI_REGEX = /\x1b\[[0-9;]*[a-zA-Z]/g;
 
       const btnConnect = document.getElementById('btn-connect');
@@ -404,37 +378,17 @@
       const statusPill = document.getElementById('serial-status');
       const statusText = document.getElementById('serial-status-text');
       const portNote = document.getElementById('port-note');
-      const panelFlash = document.getElementById('panel-flash');
-      const panelTarget = document.getElementById('panel-target');
-      const phaseDivider = document.getElementById('phase-divider');
+      const panelConsole = document.getElementById('panel-console');
 
       let port = null;
       let reader = null;
       let keepReading = false;
       let isConnected = false;
-      let phase = 'flashing'; // 'flashing' | 'target'
       let lineBuffer = '';
 
-      function setStatus(mode, text) {
-        statusPill.className = 'status-pill' + (mode ? ' ' + mode : '');
+      function setStatus(connected, text) {
+        statusPill.className = 'status-pill' + (connected ? ' connected' : '');
         statusText.textContent = text;
-      }
-
-      function setPhase(nextPhase) {
-        phase = nextPhase;
-        if (nextPhase === 'target') {
-          phaseDivider.className = 'phase-divider active';
-          phaseDivider.textContent = 'Flasheo completado — Inicio del ESP32 Flasheado';
-          if (isConnected) {
-            setStatus('target', 'Conectado — ESP32 Destino en ejecución');
-          }
-        } else {
-          phaseDivider.className = 'phase-divider';
-          phaseDivider.textContent = 'Esperando fin de flasheo...';
-          if (isConnected) {
-            setStatus('flashing', 'Conectado — Flasheando');
-          }
-        }
       }
 
       function classifyLine(line) {
@@ -444,22 +398,20 @@
         return 'log-plain';
       }
 
-      function appendLine(panel, text) {
-        while (panel.childElementCount >= MAX_LINES) {
-          panel.removeChild(panel.firstChild);
+      function appendLine(text) {
+        while (panelConsole.childElementCount >= MAX_LINES) {
+          panelConsole.removeChild(panelConsole.firstChild);
         }
         const div = document.createElement('div');
         div.className = 'log-line ' + classifyLine(text);
         div.textContent = text;
-        panel.appendChild(div);
-        panel.scrollTop = panel.scrollHeight;
+        panelConsole.appendChild(div);
+        panelConsole.scrollTop = panelConsole.scrollHeight;
       }
 
-      function clearTerminals() {
-        panelFlash.textContent = '';
-        panelTarget.textContent = '';
+      function clearTerminal() {
+        panelConsole.textContent = '';
         lineBuffer = '';
-        setPhase('flashing');
       }
 
       function processChunk(text) {
@@ -469,15 +421,7 @@
 
         for (let i = 0; i < lines.length; i++) {
           const clean = lines[i].replace(/\r/g, '').replace(ANSI_REGEX, '');
-          if (clean.includes(TARGET_MARKER)) {
-            setPhase('target');
-            continue;
-          }
-          if (phase === 'target') {
-            appendLine(panelTarget, clean);
-          } else {
-            appendLine(panelFlash, clean);
-          }
+          appendLine(clean);
         }
       }
 
@@ -486,14 +430,7 @@
         btnConnect.textContent = connected ? 'Desconectar' : 'Conectar Terminal';
         btnConnect.className = connected ? 'btn btn-danger' : 'btn btn-primary';
         btnReset.disabled = !connected;
-        if (!connected) {
-          setStatus('', 'Desconectado');
-        } else {
-          setStatus(phase === 'target' ? 'target' : 'flashing',
-            phase === 'target'
-              ? 'Conectado — ESP32 Destino en ejecución'
-              : 'Conectado — Flasheando');
-        }
+        setStatus(connected, connected ? 'Conectado — USB Serial/JTAG' : 'Desconectado');
       }
 
       async function readLoop() {
@@ -516,8 +453,7 @@
           }
         } catch (err) {
           if (keepReading) {
-            appendLine(phase === 'target' ? panelTarget : panelFlash,
-              '[Error serial: ' + (err && err.message ? err.message : String(err)) + ']');
+            appendLine('[Error serial: ' + (err && err.message ? err.message : String(err)) + ']');
           }
         }
       }
@@ -545,28 +481,31 @@
         try {
           port = await navigator.serial.requestPort();
           await port.open({ baudRate: 115200 });
+          try {
+            await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+          } catch (_) {}
           lineBuffer = '';
           keepReading = true;
           updateButtons(true);
           await readLoop();
         } catch (err) {
           if (err && err.name !== 'NotFoundError') {
-            appendLine(panelFlash, '[No se pudo abrir el puerto: ' + err.message + ']');
+            appendLine('[No se pudo abrir el puerto: ' + err.message + ']');
           }
         } finally {
           await disconnectSerial();
         }
       }
 
-      async function resetFlasher() {
+      async function resetDevice() {
         if (!port || !isConnected) return;
-        clearTerminals();
+        clearTerminal();
         try {
           await port.setSignals({ dataTerminalReady: false, requestToSend: true });
-          await new Promise(function (resolve) { setTimeout(resolve, 120); });
+          await new Promise(function (resolve) { setTimeout(resolve, 100); });
           await port.setSignals({ dataTerminalReady: false, requestToSend: false });
         } catch (err) {
-          appendLine(panelFlash, '[Error al reiniciar flasher: ' + (err && err.message ? err.message : String(err)) + ']');
+          appendLine('[Error al reiniciar ESP32-C5: ' + (err && err.message ? err.message : String(err)) + ']');
         }
       }
 
@@ -590,8 +529,8 @@
         }
       });
 
-      btnReset.addEventListener('click', resetFlasher);
-      btnClear.addEventListener('click', clearTerminals);
+      btnReset.addEventListener('click', resetDevice);
+      btnClear.addEventListener('click', clearTerminal);
     })();
   </script>
 </body>
